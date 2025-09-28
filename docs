@@ -1,0 +1,649 @@
+Сервис предназначен для получения данных по номенклатуре, остаткам, цене
+Адрес сервера: https://portal.it-ultra.com/b2b/ru/ws/b2b.1cws?wsdl
+В сервисе предусмотренно 4 функции:
+requestData – общая функция запроса на получение данных
+isReady – функция проверяет если запрашиваемые данные собраны и готовы к передаче
+getDataByID – общая функция получения ранее запрашиваемых данных
+putData – общая функция передачи данных (не используется)
+putOrder – функция передачи данных заказов 
+CommitReceivingData – общая функция подтверждения данных
+testService – функция контроля подключения к сервису
+requestData
+<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ult="http://ultra.b2b.md">
+   <soap:Header/>
+   <soap:Body>
+      <ult:requestData>
+         <ult:Service>?</ult:Service>
+         <ult:all>?</ult:all>
+         <ult:additionalParameters>?</ult:additionalParameters>
+         <ult:compress>?</ult:compress>
+      </ult:requestData>
+   </soap:Body>
+</soap:Envelope>
+
+атрибуты:
+Service – передается предопределенное имя загружаемой таблицы (тип строка)
+All  - если  true тогда грузим все данные, false – только новые и измененные с момента последнего подтверждения загрузки (см сервис  CommitReceivingData) тип булево
+additionalParameters – строка с доп параметрами, используется с некоторыми сервисами
+compress – если  true тогда данные сжимаются при переаче, false  соответственно не сжимаются. (Сжатие на данный момент можно использовать  только для систем на базе 1С, так как используется встроенный  в 1С алгоритм сжатия)
+
+
+Список предопределенных значений атрибута  Service
+
+NOMENCLATURE – список номенклатуры, с реквизитами, доп реквизитами (propertyList), характеристиками (characteristicList), прикрепленными картинками (imageList)
+additionalParameters – не используется
+
+PROPERTIES – список свойств номенклатуры, additionalParameters – uuid номенклатурной группы (в связи с большим набором данных рекомендуется использовать получение свойств с отбором по номенклатурной группе)
+
+NOMENCLATURETYPELIST – список номенклатурных групп с списком возможных доп реквизитов(propertyList), а так же доп реквизитов характеристик (propertyCharacteristicList)
+additionalParameters – не используется
+
+BRAND – список брендов, с реквизитами и прикрепленной картинкой
+additionalParameters – не используется
+
+
+PARENTLIST – общий список родителей, для иерархических списков. Используется только для значений NOMENCLATURE И NOMENCLATURETYPELIST
+All – только true
+additionalParameters – обязательный, возможные значения NOMENCLATURE И NOMENCLATURETYPELIST
+
+PRICELIST – список цен в разрезе номенклатуры и характеристики. В качестве значений номенклатуры и характеристики выступают их UUID. 
+Вызывается в 2х конструкциях: 1) атрибут ALL = true, additionalParameters  не заполнено – весь список цен  2) ALL = false,  additionalParameters  = UUID номенклатуры – в этом случае данные передаются с  учетом отбора по номенклатуре в разрезе всех характеристик
+
+
+BALANCE – список остатков в разрезе номенклатуры и характеристики. В качестве значений номенклатуры и характеристики выступают их UUID. 
+Вызывается в 2х конструкциях: 1) атрибут ALL = true, additionalParameters  не заполнено – весь список остатков 2) ALL = false,  additionalParameters  = UUID номенклатуры – в этом случае данные передаются с  учетом отбора по номенклатуре в разрезе всех характеристик
+
+RATES – структура курса валюты цены на текущий момент
+
+Функция возвращает GUID операции, по которому в дальнейшем можно будет получить данные
+
+
+isReady
+<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ult="http://ultra.b2b.md">
+   <soap:Header/>
+   <soap:Body>
+      <ult:isReady>
+         <ult:ID>?</ult:ID>
+      </ult:isReady>
+   </soap:Body>
+</soap:Envelope>
+
+Атрибуты:
+
+ID – GUID операции
+
+Функция возвращает булевое значение готовности данных для передачи
+
+
+
+
+getDataByID
+
+<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ult="http://ultra.b2b.md">
+   <soap:Header/>
+   <soap:Body>
+      <ult:getDataByID>
+         <ult:ID>13bd18a7-96e3-47b3-ac2c-e65f97028f6c</ult:ID>
+      </ult:getDataByID>
+   </soap:Body>
+</soap:Envelope>
+
+ID – GUID операции
+
+Функция возвращает объект response c 2мя свойствами: message и data
+Message – сообщение сопровождающее данные, если данные сформированы корректно – то OK, в противном случае будет описание ошибки
+Data – собственно сами данные в формате xml, выгружаемые согласно схеме
+
+данные стоит получать последовательно:
+1 – получаем родителей номенклатурных групп
+2 – номенклатурные группы
+3 – бренды
+4 – родители номенклатуры  (если интересует иерархия номенклатуры)
+5 – номенклатура
+6 – курсы 
+7 – цены
+8 -  остатки
+9 – переводы
+10 - свойства
+
+Связано с тем, что для уменьшения размеров получаемых данных, в структурах выгружается только GUID связанного объекта, а не весь объект
+
+
+CommitReceivingData
+
+<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ult="http://ultra.b2b.md">
+   <soap:Header/>
+   <soap:Body>
+      <ult:CommitReceivingData>
+         <ult:Service>?</ult:Service>
+      </ult:CommitReceivingData>
+   </soap:Body>
+</soap:Envelope>
+
+атрибуты
+Service – передается предопределенное имя загружаемой таблицы (тип строка)
+Возможные значения:
+NOMENCLATURE 
+ NOMENCLATURETYPELIST 
+ BRAND
+Функция необходима для подтверждения получения данных справочников, фиксирует что все данные получены, и очищает регистрацию измененных элементов
+
+Описание входящих данных
+
+1)	Родители номенклатурных групп
+<parent>
+<name>?</name>
+<code>?</code>
+<UUID>?</UUID>
+<object>?</object>
+<active>?</active>
+<orderBy>?</orderBy>
+<image>
+		<name>?</name>
+		<code>?</code>
+		<UUID>?</UUID>
+		<path>?</path>
+<pathGlobal>?</pathGlobal>
+</image>
+<!--Zero or more repetitions:-->
+<parent>
+… 
+</parent>
+</parent>
+
+Name – наименование элемента
+Code – код элемента
+UUID – UUID элемента
+Object – для данного запроса предопределенное значение NOMENCLATURETYPELIST
+Active  – булево, признак активность номенклатурной группы
+orderBy – числовое поле, положение текущего элемента на своем уровне иерархии
+image   – изображение, содержит описание изображения, а так же пути к файлу (внутренний и внешний)
+
+parent – список, содержащий значения этого же типа (структура собирается рекурсивно)
+
+
+2)	Номенклатурные группы
+
+<nomenclatureType>
+		<name>?</name>
+		<code>?</code>
+		<UUID>?</UUID>
+		<parent>?</parent>
+		<active>?</active>
+		<orderBy>?</orderBy>
+<quantity>?</quantity>
+<image>
+			<name>?</name>
+			<code>?</code>
+			<UUID>?</UUID>
+			<path>?</path>
+<pathGlobal>?</pathGlobal>
+</image>
+		<propertyList>
+			<propertyValue>
+				<property>
+					<name>?</name>
+					<code>?</code>
+					<UUID>?</UUID>
+				</property>
+				<value>
+					<name/>
+					<code/>
+					<UUID/>
+					<type>Строка</type>
+					<simpleValue/>
+				</value>
+				<filter>false</filter>
+<modification>false</modification>
+				<propertyGroup xsi:type="propertyGroup">
+					<name/>
+					<code/>
+					<UUID/>
+				</propertyGroup>
+			</propertyValue>
+<propertyCharacteristicList>
+			<propertyValue>
+				<property>
+					<name>?</name>
+					<code>?</code>
+					<UUID>?</UUID>
+				</property>
+				<value>
+					<name/>
+					<code/>
+					<UUID/>
+					<type>Строка</type>
+					<simpleValue/>
+				</value>
+				<filter>false</filter>
+<modification>false</modification>
+				<orderBy>?</orderBy>
+				<propertyGroup xsi:type="propertyGroup">
+					<name/>
+					<code/>
+					<UUID/>
+				</propertyGroup>
+			</propertyValue>
+		</propertyCharacteristicList>
+	</nomenclatureType>
+
+Name – наименование элемента
+Code – код элемента
+UUID – UUID элемента
+Parent – UUID родителя элемента
+Active – булевый реквизит, активность группы, если группа уже неактивна – то false, 
+	   иначе true
+orderBy - числовое поле, положение текущего элемента внутри своего родителя
+quantity- максимальное количество товара под заказ для номенклатурной группы
+image   – изображение, содержит описание изображения, а так же пути к файлу (внутренний и внешний)
+
+
+propertyList – список свойств данной группы, состоящий из элементов типа propertyValue,
+               которые могут быть у связанной номенклатуры
+propertyValue – контейнер со значениями property, value, filter, modification, propertyGroup
+property – свойство
+value    - значение свойства, может быть разных типов, поэтому содержит 
+           описание своего типа (type), а так же simpleValue – значение
+           примитивного типа в терминах 1С
+filter   - признак того, что по данному свойству осуществляется отбор
+modification - признак того, что данное свойство участвует в группировках номенклатуры
+orderBy  - порядковый номер свойства
+propertyGroup – структура описания группы свойств, формирует дополнительный 
+                уровень иерархии для свойств 
+
+propertyCharacteristicList - список свойств данной группы, состоящий из 
+                           элементов типа propertyValue, которые могут быть у 
+   связанных характеристик
+
+3)	Бренды
+
+<brand>
+		<name>?</name>
+		<code>?</code>
+		<UUID>?</UUID>
+<image>
+			<name>?</name>
+			<code>?</code>
+			<UUID>?</UUID>
+			<path>?</path>
+<pathGlobal>?</pathGlobal>
+</image>
+	</brand>
+
+Name – наименование элемента
+Code – код элемента
+UUID – UUID элемента
+image – изображение, содержит описание изображения, а так же пути к файлу (внутренний и внешний)
+
+
+4)	Родители номенклатуры
+Структура такая же как и у номенклатурных групп. Может не содержать свойство orderBy
+
+
+
+
+5)	Номенклатура
+При запросе всей номенклатуры свойства не выгружаются. Для получения свойств необходимо воспользоваться сервисом «PROPERTIES»
+При запросе только измененных – свойства передаются
+
+<nomenclature>
+		<name>?</name>
+		<code>?</code>
+		<UUID>?</UUID>
+		<parent>?</parent>
+		<nomenclatureType>?</nomenclatureType>
+		<mainImage>?</mainImage>
+		<article>?</article>
+		<producer>?</producer>
+		<brand>?</brand>
+		<priceGroup>
+<name>?</name>
+			<code>?</code>
+			<UUID>?</UUID>
+</priceGroup>
+<nomenclatureGrouping>
+<name>?</name>
+			<code>?</code>
+			<UUID>?</UUID>
+</nomenclatureGrouping>
+		<description>?</description>?</
+		<characteristicsAccounting>?</characteristicsAccounting>
+		<fullName>?</fullName>
+		<category>?</category>
+		<responsible>?</responsible>
+		<active>?</active>
+<set>?</set>
+<service>?</service>
+<warranty>?</warranty>
+		<characteristicList>
+<!--Zero or more repetitions:-->
+<characteristic>
+				<name>?</name>
+				<code>?</code>
+				<UUID>?</UUID>
+				<mainImage>?</mainImage>
+	<propertyList>
+<!--Zero or more repetitions:-->
+<propertyValue>
+						<property>
+							<name>?</name>
+							<code>?</code>
+							<UUID>?</UUID>
+						</property>
+						<value>
+							<name/>
+							<code/>
+							<UUID/>
+							<type>Строка</type>
+							<simpleValue/>
+						</value>
+						<filter>false</filter>
+						<modification>false</modification>
+<orderBy>?</orderBy>
+						<propertyGroup xsi:type="propertyGroup">
+							<name/>
+							<code/>
+							<UUID/>
+						</propertyGroup>
+					</propertyValue>
+  				</propertyList>
+<imageList>
+	<!--Zero or more repetitions:-->
+	<image>
+						<name>?</name>
+						<code>?</code>
+						<UUID>?</UUID>
+						<path>?</path>
+<pathGlobal>?</pathGlobal>
+</image>
+</imageList>
+</characteristic>
+		</characteristicList>
+		<imageList>
+<!--Zero or more repetitions:-->
+<image>
+				<name>?</name>
+				<code>?</code>
+				<UUID>?</UUID>
+				<path>?</path>
+<pathGlobal>?</pathGlobal>
+</image>
+</imageList>
+		<propertyList>
+<!--Zero or more repetitions:-->
+<propertyValue>
+				<property>
+					<name>?</name>
+					<code>?</code>											<UUID>?</UUID>
+				</property>
+				<value>
+					<name/>
+					<code/>
+					<UUID/>
+					<type>Строка</type>
+					<simpleValue/>
+				</value>
+				<filter>false</filter>
+<modification>false</modification>
+				<propertyGroup xsi:type="propertyGroup">
+					<name/>
+					<code/>
+					<UUID/>
+				</propertyGroup>
+			</propertyValue>
+  		</propertyList>
+<!--Zero or more repetitions:-->
+<barcode>?<barcode>
+</nomenclature>
+Name – наименование элемента
+Code – код элемента
+UUID – UUID элемента
+Parent – UUID родителя элемента
+nomenclatureType – UUID номенклатурной группы
+mainImage – UUID на изображение (список изображений описан в imageList)
+article – артикул номенклатуры
+producer – не используется
+brand – UUID бренда
+priceGroup – описание структуры ценовых групп
+nomenclatureGrouping – описание структуры группировки номенклатуры
+description – описание номенклатуры
+characteristicsAccounting – признак учета номенклатуры по характеристикам
+fullName – полное наименование номенклатуры
+category – не используется
+responsible – не используется
+active – признак активности номенклатуры, если не активна то false, иначе true
+set – признак набора номенклатуры
+service – признак услуги номенклатуры
+warranty – срок гарантии
+characteristicList – список характеристик номенклатуры, содержит описание 
+			характеристики, ее основное изображение, список всех изображений и 
+			список всех свойств (аналогично самой номенклатуре)
+imageList – список изображений, содержит описание изображения, а так же пути к файлу (внутренний и внешний)
+propertyList – список свойств номенклатуры и их значение, содержащихся в контейнере 		propertyValue. 
+property – свойство
+value    - значение свойства, может быть разных типов, поэтому содержит 
+           описание своего типа (type), а так же simpleValue – значение
+           примитивного типа в терминах 1С 
+     так же может содержать filter, modification, propertyGroup, но для учета не используются    
+barcode – список значений типа string, список штрихкодов
+
+6)	Курсы валют
+<rate>
+	<rate>?</rate>
+	<valute>
+		<name>?</name>
+		<code>?</code>
+		<UUID>?</UUID>		
+</valute>
+</rate>
+
+Rate – курс валюты (на дату запроса)
+Valute – структура описания валюты
+
+7)	Цены
+
+<price>
+	<UUID>?</UUID>
+<Characteristic>?</Characteristic>
+	<Price>?</Price>
+	<PriceType>
+		<name>?</name>
+		<code>?</code>
+		<UUID>?</UUID>
+		<valute>?</valute>
+</PriceType>
+</price>
+
+UUID – UUID номенклатуры
+Characteristic – UUID характеристики
+Price – значение цены. ВАЖНО! Цена представлена в валюте цены (см PriceType)
+PriceType – описание типа цены с указанием UUID валюты цены
+
+
+8)	Остатки
+
+<balance>
+<UUID>?</UUID>
+<name>?</name>
+<code>?</code>
+<Characteristic>?</Characteristic>
+<quantity>?</quantity>
+<quantityShowroom>?</quantityShowroom>
+</balance>
+
+UUID – UUID номенклатуры
+Name – наименование номенклатура
+Code – код номенклатуры
+Characteristic – UUID характеристики
+Quantity – количество на складе
+Quantity Showroom – количество в магазине
+
+
+9)	Переводы
+
+<translationList>
+<nomenclatureRequisitesList>
+<requisite>?</requisite>
+<type>?</type>
+<value>?</value>
+<valueJSON>?</valueJSON>
+</nomenclatureRequisitesList>
+<nomenclatureRequisitesValueList>
+<nomenclature>?</nomenclature>
+<requisite>?</requisite>
+<ref>?</ref>
+<value>?</value>
+<valueJSON>?</valueJSON>
+</nomenclatureRequisitesValueList>
+<objectPropertyValueList>
+<object>?</object>
+<objectType>?</objectType>
+<value>?</value>
+<valueJSON>?</valueJSON>
+</objectPropertyValueList>
+</translationList>
+Сервис переводов состоит из 3х логических разделов:
+1)	nomenclatureRequisitesList – список переводов наименований доп. Реквизитов, а так же группировки реквизитов 
+- requisite – UUID доп реквизита или группы допреквизитов, к которому относится перевод
+- type (int) - 1-группа доп реквизитов, 2 – доп реквизиты
+- value – мультиязыковая строка в формате 1С вида ru = ''; en = ''; md = ''
+- valueJSON – мультиязыковая строка в формате JSON 
+{
+"ru": "",
+"en": "",
+"md": ""
+}
+
+2)	nomenclatureRequisitesValueList – список переводов значений реквизитов и доп.реквизитов строкового типа. Среди реквизитов могут быть значения name, fullname, description
+
+- nomenclature – УУИД номенклатуры, к которому относится значение
+- requisite – название реквизита или УУИД доп. Реквизита
+- ref (boolean) – true – реквизит ссылка на доп.реквизит, false – реквизит
+- value – мультиязыковая строка в формате 1С 
+- valueJSON – мультиязыковая строка в формате JSON 
+
+3)	objectPropertyValueList – список переводов всех ссылочных значений
+- object – УУИД объекта
+- objectType (int) – тип объекта (1 – значение доп реквизитов; 2 – номенклатурные                       группы; 3 – ценовые группы; 4 - группировки)
+- value – мультиязыковая строка в формате 1С 
+- valueJSON – мультиязыковая строка в формате JSON
+
+10)	Свойства
+<nomenclatureProperty>
+		<UUID>?</UUID>
+		<propertyList>
+<!--Zero or more repetitions:-->
+<propertyValue>
+				<property>
+					<name>?</name>
+					<code>?</code>											<UUID>?</UUID>
+				</property>
+				<value>
+					<name/>
+					<code/>
+					<UUID/>
+					<type>Строка</type>
+					<simpleValue/>
+				</value>
+				<filter>false</filter>
+<modification>false</modification>
+				<propertyGroup xsi:type="propertyGroup">
+					<name/>
+					<code/>
+					<UUID/>
+				</propertyGroup>
+			</propertyValue>
+  		</propertyList>
+</nomenclatureProperty>
+UUID – UUID номенклатуры
+
+propertyList – список свойств номенклатуры и их значение, содержащихся в контейнере 		propertyValue. 
+property – свойство
+value    - значение свойства, может быть разных типов, поэтому содержит 
+           описание своего типа (type), а так же simpleValue – значение
+           примитивного типа в терминах 1С 
+     так же может содержать filter, modification, propertyGroup, но для учета не используются 
+
+
+putOrder
+
+<xs:complexType name="orderList">
+<xs:sequence>
+		<xs:element name="order" type="tns:order" minOccurs="0" maxOccurs="unbounded"/>
+	</xs:sequence>
+</xs:complexType>
+
+<xs:complexType name="order">
+   <xs:sequence>
+	<xs:element name="UUIDLine" type="xs:string"/>
+	<xs:element name="client" type="xs:string" nillable="true"/>
+	<xs:element name="date" type="xs:dateTime"/>
+	<xs:element name="nomenclature" type="xs:string"/>
+	<xs:element name="characteristic" type="xs:string"/>
+	<xs:element name="quantity" type="xs:float"/>
+	<xs:element name="price" type="xs:float"/>
+	<xs:element name="sum" type="xs:float"/>
+	<xs:element name="UUIDOrder" type="xs:string"/>
+	<xs:element name="reserve" type="xs:boolean"/>
+	<xs:element name="confirmed" type="xs:boolean"/>
+	<xs:element name="shipped" type="xs:boolean"/>
+	<xs:element name="text" type="xs:string"/>
+	<xs:element name="canceled" type="xs:boolean"/>
+	<xs:element name="delivery" type="xs:boolean"/>
+	<xs:element name="DocumentType" type="xs:int"/>
+	<xs:element name="plannedDate" type="xs:dateTime"/>
+	<xs:element name="reserveDate" type="xs:dateTime"/>
+<xs:element name="orderNumber" type="xs:string"/>
+<xs:element name="issuePlace" type="xs:string"/>
+<xs:element name="orderNumberUltra" type="xs:string"/>
+<xs:element name="sellingPrice" type="xs:float"/>
+<xs:element name="sellingSum" type="xs:float"/>
+<xs:element name="error" type="xs:boolean" nillable="true" minOccurs="0"/>
+      <xs:element name="errorMessage" type="xs:string" nillable="true" minOccurs="0"/>
+   </xs:sequence>
+</xs:complexType>
+
+
+UUIDLine – UUID выгружаемой строки, по ней идет основная синхронизация позиций заказа (обязательное)
+
+Client – ИДНО контрагента (обязательное)
+Date – Дата и время заказа (обязательное)
+Nomenclature – UUID номенклатуры (обязательное)
+characteristic – UUID характеристики (обязательное, если есть характеристика)
+quantity – количество (обязательное)
+price – цена (обязательное)
+sum – сумма (обязательное)
+UUIDOrder – UUID заказа в системе Ultra, уникальный в разрезе клиента в течении дня. При передаче данных не указывается
+Reserve – признак резерва, устанавливаем при резервировании
+Confirmed – признак подтверждения. Устанавливается при подтверждении резерва
+Shipped – признак отгрузки, при передачи данных не указывается
+Text – комментарий заказа
+Canceled – признак отменен, указывается при отмене позиции. Отмена может происходить и при передаче данных и при получении 
+Delivery – вид доставки, булево (true доставка; false - самовывоз)
+DocumentType – тип документа, число (1 – е-фактура; 2 – налоговая накладная; 3 - прочее)
+plannedDate – дата и время планируемого вывоза, нужен при виде доставки – самовывоз. Обязательное при подтверждении заказа
+reserveDate – конечная дата резерва (не может превышать 3 дня)
+orderNumber – номер заказа Б2Б
+issuePlace – места отгрузки товара, места где находится собранный товар для получения на складах Ultra
+orderNumberUltra – номер заказа Ultra 
+sellingPrice – фактическая цена отгрузки товара (в некоторых случаях может отличаться от цены строки заказа)
+sellingSum – фактическая сумма отгрузки товара (в некоторых случаях может отличаться от суммы строки заказа)
+
+error – признак наличия ошибок в переданных данных. При передаче не используется
+errorMessage – текст сообщения об ошибке, в случае некорректно переданных данных
+Наличие ошибок и текст ошибки мы получаем методом получения состояний заказа
+
+
+
+
+Для получения данных по заказу (состояние) используется операция requestData, где:
+Service – ORDERSSTAT
+All – булево, можно не указывать
+additionalParameters – Строка со списком UUID-ов заказов, разделенных запятыми 
+compress – false
+
+В результате получаем uuid ответа, по которому получим структуру типа orderList (описание см. выше)
+
+
+Стоит отметить, что при первой передаче данных заказа, цена и сумма позиции заказа могут измениться на актуальные и при получении состояния, получаем актуальные цены/сумму. Заказ считается загруженным в базу, в момент, когда в структуре получения состояния появляется заполненный тег UUIDOrder.
+Так же в полученной структуре данных можно увидеть строки заказа, загруженные с ошибками (не заполнены обязательные поля, некорректно указанная характеристика и прочее)

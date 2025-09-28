@@ -1,0 +1,375 @@
+{
+  "info": {
+    "name": "Ultra B2B SOAP - Postman",
+    "_postman_id": "ultra-b2b-collection",
+    "description": "Postman collection with testService, requestData (NOMENCLATURE), isReady and getDataByID for Ultra B2B SOAP API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "testService",
+      "request": {
+        "auth": { "type": "basic", "basic": [{ "key": "username", "value": "Candu Mihail", "type": "string" }, { "key": "password", "value": "RsDRPJkf", "type": "string" }] },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/soap+xml; charset=utf-8" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:ult=\"http://ultra.b2b.md\">\n  <soap:Header/>\n  <soap:Body>\n    <ult:testService/>\n  </soap:Body>\n</soap:Envelope>",
+          "options": { "raw": { "language": "xml" } }
+        },
+        "url": {
+          "raw": "https://portal.it-ultra.com/b2b/ws/b2b.1cws",
+          "protocol": "https",
+          "host": ["portal","it-ultra","com"],
+          "path": ["b2b","ws","b2b.1cws"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// basic check",
+              "pm.test(\"Status is 200 or auth required\", function(){ pm.response.to.have.status.oneOf([200,401,403,404]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "requestData - NOMENCLATURE",
+      "request": {
+        "auth": { "type": "basic", "basic": [{ "key": "username", "value": "Candu Mihail", "type": "string" }, { "key": "password", "value": "RsDRPJkf", "type": "string" }] },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/soap+xml; charset=utf-8" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:ult=\"http://ultra.b2b.md\">\n<soap:Header/>\n<soap:Body>\n<ult:requestData>\n<ult:Service>NOMENCLATURE</ult:Service>\n<ult:all>true</ult:all>\n<ult:additionalParameters/>\n<ult:compress>false</ult:compress>\n</ult:requestData>\n</soap:Body>\n</soap:Envelope>",
+          "options": { "raw": { "language": "xml" } }
+        },
+        "url": {
+          "raw": "https://portal.it-ultra.com/b2b/ws/b2b.1cws",
+          "protocol": "https",
+          "host": ["portal","it-ultra","com"],
+          "path": ["b2b","ws","b2b.1cws"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Extract GUID from response and save as ULTRA_ID",
+              "const txt = pm.response.text();",
+              "console.log('Response text:', txt);",
+              "",
+              "// Look for GUID pattern",
+              "const guidPattern = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/;",
+              "const match = txt.match(guidPattern);",
+              "",
+              "if (match) {",
+              "    const guid = match[0];",
+              "    pm.environment.set('ULTRA_ID', guid);",
+              "    console.log('ULTRA_ID set to:', guid);",
+              "    pm.test('✅ ULTRA_ID saved: ' + guid, function() {",
+              "        pm.expect(guid).to.not.be.undefined;",
+              "    });",
+              "} else {",
+              "    console.log('No GUID found in response');",
+              "    pm.test('❌ ULTRA_ID not found', function() {",
+              "        pm.expect(false).to.be.true;",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "isReady",
+      "request": {
+        "auth": { "type": "basic", "basic": [{ "key": "username", "value": "Candu Mihail", "type": "string" }, { "key": "password", "value": "RsDRPJkf", "type": "string" }] },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/soap+xml; charset=utf-8" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:ult=\"http://ultra.b2b.md\">\n  <soap:Header/>\n  <soap:Body>\n    <ult:isReady>\n      <ult:ID>{{ULTRA_ID}}</ult:ID>\n    </ult:isReady>\n  </soap:Body>\n</soap:Envelope>",
+          "options": { "raw": { "language": "xml" } }
+        },
+        "url": {
+          "raw": "https://portal.it-ultra.com/b2b/ws/b2b.1cws",
+          "protocol": "https",
+          "host": ["portal","it-ultra","com"],
+          "path": ["b2b","ws","b2b.1cws"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const txt = pm.response.text();",
+              "console.log('isReady response:', txt);",
+              "",
+              "// Check for true in return element",
+              "const isReady = /<return>\\s*true\\s*<\\/return>/i.test(txt) || /<isReadyResult>\\s*true\\s*<\\/isReadyResult>/i.test(txt);",
+              "",
+              "pm.environment.set('ULTRA_READY', isReady ? 'true' : 'false');",
+              "console.log('ULTRA_READY set to:', isReady);",
+              "",
+              "if (isReady) {",
+              "    pm.test('✅ Data is ready - you can call getDataByID now!', function() {",
+              "        pm.expect(isReady).to.be.true;",
+              "    });",
+              "} else {",
+              "    pm.test('⏳ Data not ready yet - wait 5-10s and try again', function() {",
+              "        pm.expect(isReady).to.be.false;",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "getDataByID",
+      "request": {
+        "auth": { "type": "basic", "basic": [{ "key": "username", "value": "Candu Mihail", "type": "string" }, { "key": "password", "value": "RsDRPJkf", "type": "string" }] },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/soap+xml; charset=utf-8" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:ult=\"http://ultra.b2b.md\">\n  <soap:Header/>\n  <soap:Body>\n    <ult:getDataByID>\n      <ult:ID>{{ULTRA_ID}}</ult:ID>\n    </ult:getDataByID>\n  </soap:Body>\n</soap:Envelope>",
+          "options": { "raw": { "language": "xml" } }
+        },
+        "url": {
+          "raw": "https://portal.it-ultra.com/b2b/ws/b2b.1cws",
+          "protocol": "https",
+          "host": ["portal","it-ultra","com"],
+          "path": ["b2b","ws","b2b.1cws"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const txt = pm.response.text();",
+              "const responseLength = txt.length;",
+              "const responseMB = Math.round(responseLength / 1024 / 1024 * 100) / 100;",
+              "",
+              "console.log('getDataByID response length:', responseLength + ' chars (' + responseMB + ' MB)');",
+              "",
+              "// Handle large responses (save info for manual download)",
+              "if (responseLength > 1000000) { // >1MB",
+              "    console.log('🚨 LARGE RESPONSE DETECTED - Postman may not display it fully');",
+              "    console.log('Response size: ' + responseMB + ' MB');",
+              "    console.log('');",
+              "    console.log('=== CURL COMMAND TO SAVE TO FILE ===');",
+              "    console.log('curl -u \"Candu Mihail:RsDRPJkf\" \\\\');",
+              "    console.log('  -H \"Content-Type: application/soap+xml; charset=utf-8\" \\\\');",
+              "    console.log('  --data-binary @getdata_request.xml \\\\');",
+              "    console.log('  https://portal.it-ultra.com/b2b/ws/b2b.1cws \\\\');",
+              "    console.log('  -o ultra_data_' + new Date().getTime() + '.xml');",
+              "    console.log('');",
+              "    console.log('Create getdata_request.xml with GUID: ' + pm.environment.get('ULTRA_ID'));",
+              "    console.log('');",
+              "    ",
+              "    // Show first part of response for verification",
+              "    console.log('=== FIRST 2000 CHARACTERS ===');",
+              "    console.log(txt.substring(0, 2000));",
+              "    console.log('...(truncated)');",
+              "    ",
+              "    pm.test('✅ Large response received (' + responseMB + ' MB) - Use curl to download', function() {",
+              "        pm.expect(responseLength).to.be.above(1000000);",
+              "    });",
+              "    ",
+              "    // Try to save in environment (may fail if too large)",
+              "    try {",
+              "        pm.environment.set('ULTRA_DATA_SIZE', responseMB + ' MB');",
+              "        pm.environment.set('ULTRA_DATA_CHARS', responseLength);",
+              "    } catch(e) {",
+              "        console.log('Could not save to environment: too large');",
+              "    }",
+              "} else {",
+              "    // Normal size response - process as usual",
+              "    const dataMatch = txt.match(/<data[^>]*>([\\s\\S]*?)<\\/data>/i);",
+              "    ",
+              "    if (dataMatch && dataMatch[1]) {",
+              "        const dataContent = dataMatch[1].trim();",
+              "        pm.environment.set('ULTRA_DATA', dataContent);",
+              "        console.log('ULTRA_DATA saved, length:', dataContent.length);",
+              "        ",
+              "        pm.test('✅ ULTRA_DATA received (' + dataContent.length + ' chars)', function() {",
+              "            pm.expect(dataContent.length).to.be.above(0);",
+              "        });",
+              "        ",
+              "        // Check for different data types",
+              "        const nomenclatureCount = (dataContent.match(/<nomenclature>/g) || []).length;",
+              "        const brandCount = (dataContent.match(/<brand>/g) || []).length;",
+              "        const priceCount = (dataContent.match(/<price>/g) || []).length;",
+              "        const balanceCount = (dataContent.match(/<balance>/g) || []).length;",
+              "        const nomenclatureTypeCount = (dataContent.match(/<nomenclatureType>/g) || []).length;",
+              "        ",
+              "        if (nomenclatureCount > 0) {",
+              "            pm.test('📦 Found ' + nomenclatureCount + ' products', function() {",
+              "                pm.expect(nomenclatureCount).to.be.above(0);",
+              "            });",
+              "        }",
+              "        if (brandCount > 0) {",
+              "            pm.test('🏷️ Found ' + brandCount + ' brands', function() {",
+              "                pm.expect(brandCount).to.be.above(0);",
+              "            });",
+              "        }",
+              "        if (priceCount > 0) {",
+              "            pm.test('💰 Found ' + priceCount + ' prices', function() {",
+              "                pm.expect(priceCount).to.be.above(0);",
+              "            });",
+              "        }",
+              "        if (balanceCount > 0) {",
+              "            pm.test('📊 Found ' + balanceCount + ' stock entries', function() {",
+              "                pm.expect(balanceCount).to.be.above(0);",
+              "            });",
+              "        }",
+              "        if (nomenclatureTypeCount > 0) {",
+              "            pm.test('📁 Found ' + nomenclatureTypeCount + ' categories', function() {",
+              "                pm.expect(nomenclatureTypeCount).to.be.above(0);",
+              "            });",
+              "        }",
+              "    } else {",
+              "        console.log('No data element found in response');",
+              "        console.log('Response preview:', txt.substring(0, 500));",
+              "        pm.test('❌ No data element found', function() {",
+              "            pm.expect(false).to.be.true;",
+              "        });",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "requestData - PRICELIST",
+      "request": {
+        "auth": { "type": "basic", "basic": [{ "key": "username", "value": "Candu Mihail", "type": "string" }, { "key": "password", "value": "RsDRPJkf", "type": "string" }] },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/soap+xml; charset=utf-8" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:ult=\"http://ultra.b2b.md\">\n<soap:Header/>\n<soap:Body>\n<ult:requestData>\n<ult:Service>PRICELIST</ult:Service>\n<ult:all>true</ult:all>\n<ult:additionalParameters/>\n<ult:compress>false</ult:compress>\n</ult:requestData>\n</soap:Body>\n</soap:Envelope>",
+          "options": { "raw": { "language": "xml" } }
+        },
+        "url": {
+          "raw": "https://portal.it-ultra.com/b2b/ws/b2b.1cws",
+          "protocol": "https",
+          "host": ["portal","it-ultra","com"],
+          "path": ["b2b","ws","b2b.1cws"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Extract GUID from response and save as ULTRA_ID",
+              "const txt = pm.response.text();",
+              "console.log('Response text:', txt);",
+              "",
+              "// Look for GUID pattern",
+              "const guidPattern = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/;",
+              "const match = txt.match(guidPattern);",
+              "",
+              "if (match) {",
+              "    const guid = match[0];",
+              "    pm.environment.set('ULTRA_ID', guid);",
+              "    console.log('ULTRA_ID set to:', guid);",
+              "    pm.test('✅ ULTRA_ID saved: ' + guid, function() {",
+              "        pm.expect(guid).to.not.be.undefined;",
+              "    });",
+              "} else {",
+              "    console.log('No GUID found in response');",
+              "    pm.test('❌ ULTRA_ID not found', function() {",
+              "        pm.expect(false).to.be.true;",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "requestData - BALANCE",
+      "request": {
+        "auth": { "type": "basic", "basic": [{ "key": "username", "value": "Candu Mihail", "type": "string" }, { "key": "password", "value": "RsDRPJkf", "type": "string" }] },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/soap+xml; charset=utf-8" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:ult=\"http://ultra.b2b.md\">\n<soap:Header/>\n<soap:Body>\n<ult:requestData>\n<ult:Service>BALANCE</ult:Service>\n<ult:all>true</ult:all>\n<ult:additionalParameters/>\n<ult:compress>false</ult:compress>\n</ult:requestData>\n</soap:Body>\n</soap:Envelope>",
+          "options": { "raw": { "language": "xml" } }
+        },
+        "url": {
+          "raw": "https://portal.it-ultra.com/b2b/ws/b2b.1cws",
+          "protocol": "https",
+          "host": ["portal","it-ultra","com"],
+          "path": ["b2b","ws","b2b.1cws"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Extract GUID from response and save as ULTRA_ID",
+              "const txt = pm.response.text();",
+              "console.log('Response text:', txt);",
+              "",
+              "// Look for GUID pattern",
+              "const guidPattern = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/;",
+              "const match = txt.match(guidPattern);",
+              "",
+              "if (match) {",
+              "    const guid = match[0];",
+              "    pm.environment.set('ULTRA_ID', guid);",
+              "    console.log('ULTRA_ID set to:', guid);",
+              "    pm.test('✅ ULTRA_ID saved: ' + guid, function() {",
+              "        pm.expect(guid).to.not.be.undefined;",
+              "    });",
+              "} else {",
+              "    console.log('No GUID found in response');",
+              "    pm.test('❌ ULTRA_ID not found', function() {",
+              "        pm.expect(false).to.be.true;",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
